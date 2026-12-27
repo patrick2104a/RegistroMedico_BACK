@@ -1,0 +1,106 @@
+package com.resgistros.medicos.historia.service;
+
+import java.util.UUID;
+
+import org.modelmapper.ModelMapper;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+
+import com.resgistros.medicos.historia.dto.HistoriaRequest;
+import com.resgistros.medicos.historia.dto.HistoriaResponse;
+import com.resgistros.medicos.historia.model.HistoriaClinica;
+import com.resgistros.medicos.historia.repositories.HistoriaRepositorie;
+import com.resgistros.medicos.paciente.model.Paciente;
+import com.resgistros.medicos.paciente.repositories.PacienteRepositorie;
+import com.resgistros.medicos.shared.exception.ResourceNotFoundException;
+import com.resgistros.medicos.shared.pagination.PaginationRequest;
+import com.resgistros.medicos.shared.pagination.PaginationResult;
+
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+public class HistoriaServiceImp implements HistoriaService {
+
+    private final HistoriaRepositorie historiaRepositorie;
+    private final ModelMapper modelMapper;
+    private final PacienteRepositorie pacienteRepositorie;
+
+    @Override
+    public HistoriaResponse obtenerHistoria(UUID id) {
+
+        return historiaRepositorie.findById(id).map(p -> modelMapper.map(p, HistoriaResponse.class))
+                .orElseThrow(() -> new ResourceNotFoundException("Historia no encontrado"));
+
+    }
+
+    @Override
+    public HistoriaResponse guardarHistoria(HistoriaRequest historiaRequest) {
+
+        Paciente paciente = pacienteRepositorie.findById(historiaRequest.getPacienteId())
+                .orElseThrow(() -> new ResourceNotFoundException("Paciente no encontrado"));
+
+        HistoriaClinica historiaClinica = new HistoriaClinica();
+        historiaClinica.setPaciente(paciente);
+        historiaClinica.setCodigoHistoria(generarCodigoHistoria());
+        historiaClinica.setFechaApertura(historiaRequest.getFechaApertura());
+        historiaClinica.setObservaciones(historiaRequest.getObservaciones());
+
+        HistoriaClinica save = historiaRepositorie.save(historiaClinica);
+
+        return modelMapper.map(save, HistoriaResponse.class);
+
+    }
+
+    @Override
+    public PaginationResult<HistoriaResponse> listPaginated(PaginationRequest request) {
+
+        int pageNumber = (request.getPageNumber() == null || request.getPageNumber() < 1) ? 1
+                : request.getPageNumber();
+        int size = (request.getPageSize() == null || request.getPageSize() < 1) ? 10 : request.getPageSize();
+
+        int page = pageNumber - 1;
+
+        Sort sort = Sort.unsorted();
+        if (request.getOrderBy() != null && !request.getOrderBy().isBlank()) {
+            sort = Boolean.TRUE.equals(request.getOrderAsc())
+                    ? Sort.by(request.getOrderBy()).ascending()
+                    : Sort.by(request.getOrderBy()).descending();
+        }
+
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<HistoriaClinica> pageResult;
+
+        if (request.getSearch() != null && !request.getSearch().isBlank()) {
+            pageResult = historiaRepositorie
+                    .findByCodigoHistoriaContainingIgnoreCase(request.getSearch().trim(), pageable);
+        } else {
+            pageResult = historiaRepositorie.findAll(pageable);
+        }
+
+        PaginationResult<HistoriaResponse> response = new PaginationResult<>();
+
+        response.setPageNumber(pageNumber);
+        response.setPageSize(size);
+        response.setTotalNumberOfRecords(pageResult.getTotalElements());
+        response.setTotalNumberOfPages(pageResult.getTotalPages());
+        response.setData(
+                pageResult.getContent()
+                        .stream()
+                        .map(m -> modelMapper.map(m, HistoriaResponse.class))
+                        .toList());
+
+        return response;
+
+    }
+
+    private String generarCodigoHistoria() {
+        Long total = historiaRepositorie.count(); // o consulta del último correlativo
+        long siguienteNumero = total + 1;
+        return String.format("H%03d", siguienteNumero); // H001, H002, ... H999, H1000
+    }
+
+}
