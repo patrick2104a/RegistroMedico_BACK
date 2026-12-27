@@ -1,5 +1,6 @@
 package com.resgistros.medicos.historia.service;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 import org.modelmapper.ModelMapper;
@@ -8,6 +9,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.resgistros.medicos.historia.dto.HistoriaRequest;
 import com.resgistros.medicos.historia.dto.HistoriaResponse;
@@ -15,6 +17,7 @@ import com.resgistros.medicos.historia.model.HistoriaClinica;
 import com.resgistros.medicos.historia.repositories.HistoriaRepositorie;
 import com.resgistros.medicos.paciente.model.Paciente;
 import com.resgistros.medicos.paciente.repositories.PacienteRepositorie;
+import com.resgistros.medicos.shared.exception.ConflictException;
 import com.resgistros.medicos.shared.exception.ResourceNotFoundException;
 import com.resgistros.medicos.shared.pagination.PaginationRequest;
 import com.resgistros.medicos.shared.pagination.PaginationResult;
@@ -38,15 +41,23 @@ public class HistoriaServiceImp implements HistoriaService {
     }
 
     @Override
+    @Transactional
     public HistoriaResponse guardarHistoria(HistoriaRequest historiaRequest) {
 
         Paciente paciente = pacienteRepositorie.findById(historiaRequest.getPacienteId())
                 .orElseThrow(() -> new ResourceNotFoundException("Paciente no encontrado"));
 
+        if (historiaRepositorie.existsByPaciente_Id(paciente.getId()))
+            throw new ConflictException("El paciente ya tiene una historia clinica");
+
+        LocalDate fechaApertura = historiaRequest.getFechaApertura() != null
+                ? historiaRequest.getFechaApertura()
+                : LocalDate.now();
+
         HistoriaClinica historiaClinica = new HistoriaClinica();
         historiaClinica.setPaciente(paciente);
         historiaClinica.setCodigoHistoria(generarCodigoHistoria());
-        historiaClinica.setFechaApertura(historiaRequest.getFechaApertura());
+        historiaClinica.setFechaApertura(fechaApertura);
         historiaClinica.setObservaciones(historiaRequest.getObservaciones());
 
         HistoriaClinica save = historiaRepositorie.save(historiaClinica);
@@ -98,9 +109,7 @@ public class HistoriaServiceImp implements HistoriaService {
     }
 
     private String generarCodigoHistoria() {
-        Long total = historiaRepositorie.count(); // o consulta del último correlativo
-        long siguienteNumero = total + 1;
-        return String.format("H%03d", siguienteNumero); // H001, H002, ... H999, H1000
+        return String.format("H%03d", historiaRepositorie.siguienteNumeroCodigo()); // H001, H002, ... H999, H1000
     }
 
 }

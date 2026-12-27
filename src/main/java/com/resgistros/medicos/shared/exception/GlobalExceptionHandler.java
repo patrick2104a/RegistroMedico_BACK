@@ -1,12 +1,20 @@
 package com.resgistros.medicos.shared.exception;
 
+import java.sql.SQLException;
 import java.util.List;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.resgistros.medicos.shared.response.ResponseBase;
 
@@ -15,6 +23,9 @@ import lombok.extern.slf4j.Slf4j;
 @ControllerAdvice 
 @Slf4j
 public class GlobalExceptionHandler {
+
+    // Código SQLSTATE de PostgreSQL para violación de una restricción UNIQUE
+    private static final String SQLSTATE_VALOR_DUPLICADO = "23505";
 
      @ExceptionHandler(Exception.class)
     public ResponseEntity<ResponseBase<Object>> handleGenericException(Exception ex) {
@@ -64,6 +75,60 @@ public class GlobalExceptionHandler {
                 .body(ResponseBase.error(ex.getMessage()));
     }
 
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ResponseBase<Object>> handleNotReadable(HttpMessageNotReadableException ex) {
+        return ResponseEntity
+                .badRequest()
+                .body(ResponseBase.error("El cuerpo de la solicitud falta o tiene un formato invalido"));
+    }
 
-    
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ResponseBase<Object>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return ResponseEntity
+                .badRequest()
+                .body(ResponseBase.error("El valor de '" + ex.getName() + "' no es valido"));
+    }
+
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ResponseEntity<ResponseBase<Object>> handlePropertyReference(PropertyReferenceException ex) {
+        return ResponseEntity
+                .badRequest()
+                .body(ResponseBase.error("No se puede ordenar por '" + ex.getPropertyName() + "'"));
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ResponseBase<Object>> handleNoResource(NoResourceFoundException ex) {
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(ResponseBase.error("La ruta solicitada no existe"));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ResponseBase<Object>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        return ResponseEntity
+                .status(HttpStatus.METHOD_NOT_ALLOWED)
+                .headers(ex.getHeaders())
+                .body(ResponseBase.error("El metodo " + ex.getMethod() + " no esta permitido en esta ruta"));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ResponseBase<Object>> handleMediaType(HttpMediaTypeNotSupportedException ex) {
+        return ResponseEntity
+                .status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .body(ResponseBase.error("El contenido debe enviarse como application/json"));
+    }
+
+    // Los servicios ya comprueban los duplicados; esto cubre dos registros iguales simultáneos
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ResponseBase<Object>> handleDataIntegrity(DataIntegrityViolationException ex) {
+        if (ex.getMostSpecificCause() instanceof SQLException sql
+                && SQLSTATE_VALOR_DUPLICADO.equals(sql.getSQLState())) {
+            log.warn("Registro duplicado: {}", sql.getMessage());
+            return ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .body(ResponseBase.error("Ya existe un registro con esos datos"));
+        }
+        return handleGenericException(ex);
+    }
+
 }

@@ -8,12 +8,15 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.resgistros.medicos.doctor.dto.DoctorRequest;
 import com.resgistros.medicos.doctor.dto.DoctorResponse;
 import com.resgistros.medicos.doctor.model.Doctor;
 import com.resgistros.medicos.doctor.repositories.DoctorRepositorie;
 import com.resgistros.medicos.persona.model.Persona;
+import com.resgistros.medicos.persona.service.PersonaService;
+import com.resgistros.medicos.shared.exception.ConflictException;
 import com.resgistros.medicos.shared.exception.ResourceNotFoundException;
 import com.resgistros.medicos.shared.pagination.PaginationRequest;
 import com.resgistros.medicos.shared.pagination.PaginationResult;
@@ -25,6 +28,7 @@ import lombok.RequiredArgsConstructor;
 public class DoctorServiceImp implements DoctorService {
 
     private final DoctorRepositorie doctorRepositorie;
+    private final PersonaService personaService;
     private final ModelMapper modelMapper;
 
     @Override
@@ -35,11 +39,16 @@ public class DoctorServiceImp implements DoctorService {
     }
 
     @Override
+    @Transactional
     public DoctorResponse guardarDoctor(DoctorRequest doctorRequest) {
 
-        Persona persona = modelMapper.map(
-                doctorRequest.getPersonaRequest(),
-                Persona.class);
+        Persona persona = personaService.obtenerOCrearPersona(doctorRequest.getPersonaRequest());
+
+        if (doctorRepositorie.existsByPersona_Id(persona.getId()))
+            throw new ConflictException("El doctor ya esta registrado");
+
+        if (doctorRepositorie.existsByNumeroColegiatura(doctorRequest.getNumeroColegiatura()))
+            throw new ConflictException("El numero de colegiatura ya esta registrado");
 
         Doctor doctor = new Doctor();
         doctor.setPersona(persona);
@@ -93,9 +102,21 @@ public class DoctorServiceImp implements DoctorService {
     }
 
     @Override
-    public DoctorResponse modificarDoctor(UUID id, DoctorRequest pacienteRequest) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'modificarDoctor'");
+    @Transactional
+    public DoctorResponse modificarDoctor(UUID id, DoctorRequest doctorRequest) {
+
+        Doctor doctor = doctorRepositorie.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor no encontrado"));
+
+        if (doctorRepositorie.existsByNumeroColegiaturaAndIdNot(doctorRequest.getNumeroColegiatura(), id))
+            throw new ConflictException("El numero de colegiatura ya esta registrado");
+
+        personaService.modificarPersona(doctor.getPersona().getId(), doctorRequest.getPersonaRequest());
+
+        doctor.setNumeroColegiatura(doctorRequest.getNumeroColegiatura());
+        doctor.setEspecialidad(doctorRequest.getEspecialidad());
+
+        return modelMapper.map(doctorRepositorie.save(doctor), DoctorResponse.class);
     }
 
 }

@@ -35,6 +35,13 @@ public class PersonaServiceImp implements PersonaService {
     }
 
     @Override
+    public Persona obtenerOCrearPersona(PersonaRequest personaRequest) {
+
+        return personaRepositorie.findByNumeroDocumento(personaRequest.getNumeroDocumento())
+                .orElseGet(() -> personaRepositorie.save(modelMapper.map(personaRequest, Persona.class)));
+    }
+
+    @Override
     public PersonaResponse guardarPersona(PersonaRequest pacienteRequest) {
 
         boolean existe = personaRepositorie.existsByNumeroDocumento(pacienteRequest.getNumeroDocumento());
@@ -103,7 +110,10 @@ public class PersonaServiceImp implements PersonaService {
     public PersonaResponse modificarPersona(UUID id, PersonaRequest pacienteRequest) {
 
         Persona paciente = personaRepositorie.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Paciente no encontardo"));
+                .orElseThrow(() -> new ResourceNotFoundException("Persona no encontrada"));
+
+        if (personaRepositorie.existsByNumeroDocumentoAndIdNot(pacienteRequest.getNumeroDocumento(), id))
+            throw new ConflictException("El documento ya esta registrado");
 
         paciente.setNumeroDocumento(pacienteRequest.getNumeroDocumento());
         paciente.setNombres(pacienteRequest.getNombres());

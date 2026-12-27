@@ -8,6 +8,7 @@ import lombok.Data;
 @Data 
 public class HistoriaResponse {
 
+    private UUID id;
     private UUID pacienteId;
     private String codigoHistoria;
     private LocalDate fechaApertura;

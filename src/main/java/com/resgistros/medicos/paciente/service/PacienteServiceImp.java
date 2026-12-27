@@ -15,6 +15,8 @@ import com.resgistros.medicos.paciente.dto.PacienteResponse;
 import com.resgistros.medicos.paciente.model.Paciente;
 import com.resgistros.medicos.paciente.repositories.PacienteRepositorie;
 import com.resgistros.medicos.persona.model.Persona;
+import com.resgistros.medicos.persona.service.PersonaService;
+import com.resgistros.medicos.shared.exception.ConflictException;
 import com.resgistros.medicos.shared.exception.ResourceNotFoundException;
 import com.resgistros.medicos.shared.pagination.PaginationRequest;
 import com.resgistros.medicos.shared.pagination.PaginationResult;
@@ -26,6 +28,7 @@ import lombok.RequiredArgsConstructor;
 public class PacienteServiceImp implements PacienteService {
 
     private final PacienteRepositorie pacienteRepositorie;
+    private final PersonaService personaService;
     private final ModelMapper modelMapper;
 
     @Override
@@ -38,9 +41,10 @@ public class PacienteServiceImp implements PacienteService {
     @Transactional
     public PacienteResponse guardarPaciente(PacienteRequest pacienteRequest) {
 
-        Persona persona = modelMapper.map(
-                pacienteRequest.getPersonaRequest(),
-                Persona.class);
+        Persona persona = personaService.obtenerOCrearPersona(pacienteRequest.getPersonaRequest());
+
+        if (pacienteRepositorie.existsByPersona_Id(persona.getId()))
+            throw new ConflictException("El paciente ya esta registrado");
 
         Paciente paciente = new Paciente();
         paciente.setPersona(persona);
@@ -93,15 +97,19 @@ public class PacienteServiceImp implements PacienteService {
     }
 
     @Override
+    @Transactional
     public PacienteResponse modificarPaciente(UUID id, PacienteRequest pacienteRequest) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'modificarPaciente'");
+
+        Paciente paciente = pacienteRepositorie.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Paciente no encontrado"));
+
+        personaService.modificarPersona(paciente.getPersona().getId(), pacienteRequest.getPersonaRequest());
+
+        return modelMapper.map(paciente, PacienteResponse.class);
     }
 
     private String generarCodigoPaciente() {
-        Long total = pacienteRepositorie.count(); // o consulta del último correlativo
-        long siguienteNumero = total + 1;
-        return String.format("P%03d", siguienteNumero); // H001, H002, ... H999, H1000
+        return String.format("P%03d", pacienteRepositorie.siguienteNumeroCodigo()); // P001, P002, ... P999, P1000
     }
 
 }

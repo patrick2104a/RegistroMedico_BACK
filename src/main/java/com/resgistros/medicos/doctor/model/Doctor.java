@@ -33,6 +33,6 @@ public class Doctor {
     private Persona persona;
     private String numeroColegiatura;
     private String especialidad;
-    private boolean activo;
+    private boolean activo = true;
     
 }

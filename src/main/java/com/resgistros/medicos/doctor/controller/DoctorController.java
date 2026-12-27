@@ -56,7 +56,7 @@ public class DoctorController {
     @PutMapping("/{id}")
     public ResponseEntity<ResponseBase<DoctorResponse>> update(
             @PathVariable UUID id,
-            @RequestBody DoctorRequest request) {
+            @Valid @RequestBody DoctorRequest request) {
 
         DoctorResponse response = doctorService.modificarDoctor(id, request);
 
