@@ -1,5 +1,6 @@
 package com.resgistros.medicos.historia.service;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -31,6 +32,7 @@ public class HistoriaServiceImp implements HistoriaService {
     private final HistoriaRepositorie historiaRepositorie;
     private final ModelMapper modelMapper;
     private final PacienteRepositorie pacienteRepositorie;
+    private final Clock clock;
 
     @Override
     public HistoriaResponse obtenerHistoria(UUID id) {
@@ -52,7 +54,7 @@ public class HistoriaServiceImp implements HistoriaService {
 
         LocalDate fechaApertura = historiaRequest.getFechaApertura() != null
                 ? historiaRequest.getFechaApertura()
-                : LocalDate.now();
+                : LocalDate.now(clock);
 
         HistoriaClinica historiaClinica = new HistoriaClinica();
         historiaClinica.setPaciente(paciente);

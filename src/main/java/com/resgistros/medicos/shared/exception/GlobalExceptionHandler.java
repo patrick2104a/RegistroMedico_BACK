@@ -11,8 +11,10 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -46,6 +48,27 @@ public class GlobalExceptionHandler {
                 .getFieldErrors()
                 .stream()
                 .map(error -> error.getDefaultMessage())
+                .toList();
+
+        return ResponseEntity
+                .badRequest()
+                .body(ResponseBase.error(errors));
+    }
+
+    // Validación de cuerpos que son listas: indica qué elemento falló, contando desde 1
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ResponseBase<Object>> handleListValidation(HandlerMethodValidationException ex) {
+
+        if (ex.isForReturnValue())
+            return handleGenericException(ex);
+
+        List<String> errors = ex.getParameterValidationResults()
+                .stream()
+                .flatMap(result -> result.getResolvableErrors()
+                        .stream()
+                        .map(error -> result.getContainerIndex() == null
+                                ? error.getDefaultMessage()
+                                : "Elemento " + (result.getContainerIndex() + 1) + ": " + error.getDefaultMessage()))
                 .toList();
 
         return ResponseEntity
@@ -87,6 +110,13 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .badRequest()
                 .body(ResponseBase.error("El valor de '" + ex.getName() + "' no es valido"));
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ResponseBase<Object>> handleMissingParameter(MissingServletRequestParameterException ex) {
+        return ResponseEntity
+                .badRequest()
+                .body(ResponseBase.error("Falta el parametro '" + ex.getParameterName() + "'"));
     }
 
     @ExceptionHandler(PropertyReferenceException.class)
