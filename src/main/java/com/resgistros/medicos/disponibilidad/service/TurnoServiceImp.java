@@ -38,7 +38,7 @@ public class TurnoServiceImp implements TurnoService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<TurnoResponse> listarLibres(UUID doctorId, LocalDate fecha) {
+    public List<TurnoResponse> listarLibres(UUID doctorId, LocalDate fecha, UUID citaIgnoradaId) {
 
         Doctor doctor = doctorRepositorie.findById(doctorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor no encontrado"));
@@ -68,7 +68,10 @@ public class TurnoServiceImp implements TurnoService {
         // 4. Quitar los que ya pasaron y los que tienen cita
         Instant ahora = clock.instant();
         List<Cita> citas = citaRepositorie.buscarOcupadas(doctorId,
-                instante(fecha, LocalTime.MIN), instante(fecha.plusDays(1), LocalTime.MIN));
+                instante(fecha, LocalTime.MIN), instante(fecha.plusDays(1), LocalTime.MIN))
+                .stream()
+                .filter(c -> !c.getId().equals(citaIgnoradaId))
+                .toList();
 
         return turnos.stream()
                 .filter(t -> instante(fecha, t.inicio()).isAfter(ahora))

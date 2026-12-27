@@ -9,6 +9,11 @@ import com.resgistros.medicos.disponibilidad.dto.TurnoResponse;
 public interface TurnoService {
 
     /** Turnos que todavía se pueden reservar con el doctor en esa fecha. */
-    List<TurnoResponse> listarLibres(UUID doctorId, LocalDate fecha);
+    default List<TurnoResponse> listarLibres(UUID doctorId, LocalDate fecha) {
+        return listarLibres(doctorId, fecha, null);
+    }
+
+    /** Igual, pero como si citaIgnoradaId no existiera. Sirve para reprogramar esa cita. */
+    List<TurnoResponse> listarLibres(UUID doctorId, LocalDate fecha, UUID citaIgnoradaId);
 
 }

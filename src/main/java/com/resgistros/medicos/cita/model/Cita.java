@@ -3,10 +3,13 @@ package com.resgistros.medicos.cita.model;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.resgistros.medicos.disponibilidad.model.DisponibilidadDoctor;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
 import com.resgistros.medicos.doctor.model.Doctor;
 import com.resgistros.medicos.paciente.model.Paciente;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -42,16 +45,18 @@ public class Cita {
     @JoinColumn(name = "doctor_id")
     private Doctor doctor;
 
-    // Queda vacío si la cita se reservó en horas adicionales
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "disponibilidad_id")
-    private DisponibilidadDoctor disponibilidad;
-
     private Instant fechaHoraInicio;
     private Instant fechaHoraFin;
     private String motivo;
 
     @Enumerated(EnumType.STRING)
     private EstadoCita estado = EstadoCita.PROGRAMADA;
+
+    @CreationTimestamp
+    @Column(updatable = false)
+    private Instant creadoEn;
+
+    @UpdateTimestamp
+    private Instant actualizadoEn;
 
 }

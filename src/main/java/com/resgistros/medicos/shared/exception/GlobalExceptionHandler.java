@@ -29,6 +29,9 @@ public class GlobalExceptionHandler {
     // Código SQLSTATE de PostgreSQL para violación de una restricción UNIQUE
     private static final String SQLSTATE_VALOR_DUPLICADO = "23505";
 
+    // Violación de una restricción EXCLUDE: dos citas a la misma hora
+    private static final String SQLSTATE_HORARIO_OCUPADO = "23P01";
+
      @ExceptionHandler(Exception.class)
     public ResponseEntity<ResponseBase<Object>> handleGenericException(Exception ex) {
         // antes se devolvía el 500 sin dejar rastro en el log — cualquier error no controlado
@@ -47,7 +50,9 @@ public class GlobalExceptionHandler {
         List<String> errors = ex.getBindingResult()
                 .getFieldErrors()
                 .stream()
-                .map(error -> error.getDefaultMessage())
+                .map(error -> error.isBindingFailure()
+                        ? "El valor de '" + error.getField() + "' no es valido"
+                        : error.getDefaultMessage())
                 .toList();
 
         return ResponseEntity
@@ -157,6 +162,13 @@ public class GlobalExceptionHandler {
             return ResponseEntity
                     .status(HttpStatus.CONFLICT)
                     .body(ResponseBase.error("Ya existe un registro con esos datos"));
+        }
+        if (ex.getMostSpecificCause() instanceof SQLException sql
+                && SQLSTATE_HORARIO_OCUPADO.equals(sql.getSQLState())) {
+            log.warn("Horario ocupado: {}", sql.getMessage());
+            return ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .body(ResponseBase.error("Ya existe una cita en ese horario"));
         }
         return handleGenericException(ex);
     }

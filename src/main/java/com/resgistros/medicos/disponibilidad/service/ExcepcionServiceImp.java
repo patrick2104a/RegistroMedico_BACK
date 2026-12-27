@@ -1,13 +1,16 @@
 package com.resgistros.medicos.disponibilidad.service;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.resgistros.medicos.cita.repositories.CitaRepositorie;
 import com.resgistros.medicos.disponibilidad.dto.ExcepcionRequest;
 import com.resgistros.medicos.disponibilidad.dto.ExcepcionResponse;
 import com.resgistros.medicos.disponibilidad.model.ExcepcionDisponibilidadDoctor;
@@ -29,6 +32,7 @@ public class ExcepcionServiceImp implements ExcepcionService {
     private final ExcepcionRepositorie excepcionRepositorie;
     private final DisponibilidadRepositorie disponibilidadRepositorie;
     private final DoctorRepositorie doctorRepositorie;
+    private final CitaRepositorie citaRepositorie;
     private final Clock clock;
 
     @Override
@@ -78,6 +82,9 @@ public class ExcepcionServiceImp implements ExcepcionService {
             validarDiaCompleto(request, delDia);
         else
             validarTramo(doctor.getId(), request, delDia);
+
+        if (request.getBloqueado())
+            validarSinCitas(doctor.getId(), request);
 
         ExcepcionDisponibilidadDoctor excepcion = new ExcepcionDisponibilidadDoctor();
         excepcion.setDoctor(doctor);
@@ -152,6 +159,30 @@ public class ExcepcionServiceImp implements ExcepcionService {
 
         if (chocaConHabitual)
             throw new ConflictException("El doctor ya atiende en ese horario el " + request.getFecha());
+    }
+
+    // No se bloquean horas con citas por atender: el paciente llegaría y el doctor no estaría
+    private void validarSinCitas(UUID doctorId, ExcepcionRequest request) {
+
+        LocalDate fecha = request.getFecha();
+        boolean diaCompleto = request.getHoraInicio() == null;
+
+        Instant desde = diaCompleto ? instante(fecha, LocalTime.MIN) : instante(fecha, request.getHoraInicio());
+        Instant hasta = diaCompleto ? instante(fecha.plusDays(1), LocalTime.MIN)
+                : instante(fecha, request.getHoraFin());
+
+        long pendientes = citaRepositorie.buscarOcupadas(doctorId, desde, hasta)
+                .stream()
+                .filter(c -> c.getEstado().esAbierta() && c.getFechaHoraFin().isAfter(clock.instant()))
+                .count();
+
+        if (pendientes > 0)
+            throw new ConflictException("No se puede bloquear el " + fecha + ": citas pendientes en ese horario: "
+                    + pendientes + ". Reprogramelas o cancelelas primero");
+    }
+
+    private Instant instante(LocalDate fecha, LocalTime hora) {
+        return fecha.atTime(hora).atZone(clock.getZone()).toInstant();
     }
 
     private RangoHorario rango(ExcepcionRequest request) {
