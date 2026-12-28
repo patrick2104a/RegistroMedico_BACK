@@ -14,7 +14,7 @@ public class ExcepcionRequest {
     @NotNull(message = "La fecha es obligatoria")
     private LocalDate fecha;
 
-    @NotNull(message = "Debe indicar si la excepcion bloquea o agrega horas")
+    @NotNull(message = "Debe indicar si el doctor atiende o no en esa fecha")
     private Boolean bloqueado;
 
     private LocalTime horaInicio;

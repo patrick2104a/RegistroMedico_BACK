@@ -15,6 +15,9 @@ public interface ExcepcionService {
     /** Guarda todas las excepciones o, si alguna no es válida, ninguna. */
     List<ExcepcionResponse> guardar(UUID doctorId, List<ExcepcionRequest> requests);
 
+    /** Cambia fecha, horas, duracion o motivo. No permite pasar de bloqueo a horas adicionales ni al reves. */
+    ExcepcionResponse modificar(UUID doctorId, UUID id, ExcepcionRequest request);
+
     void eliminar(UUID doctorId, UUID id);
 
 }
