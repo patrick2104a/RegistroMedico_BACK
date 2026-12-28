@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -43,6 +44,8 @@ import lombok.RequiredArgsConstructor;
 public class CitaServiceImp implements CitaService {
 
     private static final int MAX_PAGE_SIZE = 100;
+    @Value("${app.citas.max-dias-reserva}")
+    private int maxDiasReserva;
 
     private final CitaRepositorie citaRepositorie;
     private final DoctorRepositorie doctorRepositorie;
@@ -156,8 +159,14 @@ public class CitaServiceImp implements CitaService {
         };
     }
 
-    // Comprueba que el turno esté libre para el doctor y el paciente, y lo pone en la cita
+    // Comprueba que el turno esté libre para el doctor y el paciente, y lo pone en
+    // la cita
     private void asignarTurno(Cita cita, LocalDate fecha, LocalTime hora) {
+
+        if (fecha.isAfter(LocalDate.now(clock).plusDays(maxDiasReserva))) {
+
+            throw new BusinessException("No se puede agendar una cita a más de "+maxDiasReserva+" días");
+        }
 
         if (!cita.getDoctor().isActivo())
             throw new BusinessException("El doctor no esta activo");
@@ -184,8 +193,10 @@ public class CitaServiceImp implements CitaService {
         cita.setFechaHoraFin(fin);
     }
 
-    // Los bloqueos hacen esperar a otra petición sobre los mismos datos hasta que termine esta.
-    // Siempre en el mismo orden (cita, doctor, paciente) para que dos peticiones no se esperen entre sí.
+    // Los bloqueos hacen esperar a otra petición sobre los mismos datos hasta que
+    // termine esta.
+    // Siempre en el mismo orden (cita, doctor, paciente) para que dos peticiones no
+    // se esperen entre sí.
     private Cita bloquearCita(UUID id) {
         return citaRepositorie.findWithLockById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Cita no encontrada"));

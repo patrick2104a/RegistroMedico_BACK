@@ -1,15 +1,22 @@
 package com.resgistros.medicos.disponibilidad.service;
 
+import java.time.Clock;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.resgistros.medicos.cita.model.Cita;
+import com.resgistros.medicos.cita.model.EstadoCita;
+import com.resgistros.medicos.cita.repositories.CitaRepositorie;
 import com.resgistros.medicos.disponibilidad.dto.DisponibilidadRequest;
 import com.resgistros.medicos.disponibilidad.dto.DisponibilidadResponse;
 import com.resgistros.medicos.disponibilidad.model.DisponibilidadDoctor;
+import com.resgistros.medicos.disponibilidad.model.ExcepcionDisponibilidadDoctor;
 import com.resgistros.medicos.disponibilidad.repositories.DisponibilidadRepositorie;
+import com.resgistros.medicos.disponibilidad.repositories.ExcepcionRepositorie;
 import com.resgistros.medicos.doctor.model.Doctor;
 import com.resgistros.medicos.doctor.repositories.DoctorRepositorie;
 import com.resgistros.medicos.shared.exception.BusinessException;
@@ -28,6 +35,9 @@ public class DisponibilidadServiceImp implements DisponibilidadService {
 
     private final DisponibilidadRepositorie disponibilidadRepositorie;
     private final DoctorRepositorie doctorRepositorie;
+    private final ExcepcionRepositorie excepcionRepositorie;
+    private final CitaRepositorie citaRepositorie;
+    private final Clock clock;
 
     @Override
     @Transactional(readOnly = true)
@@ -74,6 +84,7 @@ public class DisponibilidadServiceImp implements DisponibilidadService {
         bloquearDoctor(doctorId);
         DisponibilidadDoctor disponibilidad = buscar(doctorId, id);
         validarHorario(doctorId, id, request);
+        validarCitas(disponibilidad, request);
 
         copiarDatos(request, disponibilidad);
 
@@ -85,13 +96,16 @@ public class DisponibilidadServiceImp implements DisponibilidadService {
     @Transactional
     public void desactivar(UUID doctorId, UUID id) {
 
+        bloquearDoctor(doctorId);
         DisponibilidadDoctor disponibilidad = buscar(doctorId, id);
+        validarCitas(disponibilidad, null);
+
         disponibilidad.setActivo(false);
         disponibilidadRepositorie.save(disponibilidad);
     }
 
-    // Hace esperar a otra petición que cambie el horario del mismo doctor a la vez,
-    // para que no se guarden dos horarios que chocan
+    // Hace esperar a otra petición del mismo doctor (otro horario o una cita nueva),
+    // para que no se guarden dos horarios que chocan ni una cita fuera del horario
     private Doctor bloquearDoctor(UUID doctorId) {
         return doctorRepositorie.findWithLockById(doctorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor no encontrado"));
@@ -124,6 +138,55 @@ public class DisponibilidadServiceImp implements DisponibilidadService {
 
         if (choca)
             throw new ConflictException(horario + " choca con otro del mismo dia");
+    }
+
+    // No se cambia ni se quita un horario si deja fuera citas por atender.
+    // nuevo es null cuando el horario se elimina
+    private void validarCitas(DisponibilidadDoctor actual, DisponibilidadRequest nuevo) {
+
+        List<Cita> afectadas = citaRepositorie
+                .findByDoctor_IdAndEstadoInAndFechaHoraFinAfterOrderByFechaHoraInicioAsc(
+                        actual.getDoctor().getId(),
+                        List.of(EstadoCita.PROGRAMADA, EstadoCita.CONFIRMADA),
+                        clock.instant())
+                .stream()
+                .filter(c -> cubre(c, actual.getDiaSemana(), rango(actual)))
+                .filter(c -> nuevo == null || !cubre(c, nuevo.getDiaSemana(),
+                        new RangoHorario(nuevo.getHoraInicio(), nuevo.getHoraFin())))
+                .filter(c -> !esDeHorarioEspecial(c))
+                .toList();
+
+        if (afectadas.isEmpty())
+            return;
+
+        ZonedDateTime primera = afectadas.getFirst().getFechaHoraInicio().atZone(clock.getZone());
+
+        throw new ConflictException("No se puede " + (nuevo == null ? "eliminar" : "cambiar")
+                + " el horario: citas pendientes que quedarian fuera: " + afectadas.size()
+                + ". La primera es el " + primera.toLocalDate() + " a las " + primera.toLocalTime()
+                + ". Reprogramelas o cancelelas primero");
+    }
+
+    private boolean cubre(Cita cita, Integer diaSemana, RangoHorario horario) {
+
+        ZonedDateTime inicio = cita.getFechaHoraInicio().atZone(clock.getZone());
+        ZonedDateTime fin = cita.getFechaHoraFin().atZone(clock.getZone());
+
+        return inicio.getDayOfWeek().getValue() == diaSemana
+                && horario.contiene(new RangoHorario(inicio.toLocalTime(), fin.toLocalTime()));
+    }
+
+    // Con el día habitual bloqueado, la cita salió de las horas adicionales y no de este horario
+    private boolean esDeHorarioEspecial(Cita cita) {
+        return excepcionRepositorie
+                .findByDoctor_IdAndFecha(cita.getDoctor().getId(),
+                        cita.getFechaHoraInicio().atZone(clock.getZone()).toLocalDate())
+                .stream()
+                .anyMatch(ExcepcionDisponibilidadDoctor::esDiaCompleto);
+    }
+
+    private RangoHorario rango(DisponibilidadDoctor disponibilidad) {
+        return new RangoHorario(disponibilidad.getHoraInicio(), disponibilidad.getHoraFin());
     }
 
     private void copiarDatos(DisponibilidadRequest request, DisponibilidadDoctor disponibilidad) {

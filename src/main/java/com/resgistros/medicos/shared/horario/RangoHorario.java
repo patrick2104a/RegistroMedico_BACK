@@ -19,6 +19,11 @@ public record RangoHorario(LocalTime inicio, LocalTime fin) {
         return inicio.isBefore(otro.fin) && otro.inicio.isBefore(fin);
     }
 
+    /** 08:00-12:00 contiene a 08:00-08:30, pero no a 11:45-12:15. */
+    public boolean contiene(RangoHorario otro) {
+        return !otro.inicio.isBefore(inicio) && !otro.fin.isAfter(fin);
+    }
+
     public long minutos() {
         return Duration.between(inicio, fin).toMinutes();
     }

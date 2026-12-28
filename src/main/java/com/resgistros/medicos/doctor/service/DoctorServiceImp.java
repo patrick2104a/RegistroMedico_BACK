@@ -1,5 +1,7 @@
 package com.resgistros.medicos.doctor.service;
 
+import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 
 import org.modelmapper.ModelMapper;
@@ -10,6 +12,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.resgistros.medicos.cita.model.EstadoCita;
+import com.resgistros.medicos.cita.repositories.CitaRepositorie;
 import com.resgistros.medicos.doctor.dto.DoctorRequest;
 import com.resgistros.medicos.doctor.dto.DoctorResponse;
 import com.resgistros.medicos.doctor.model.Doctor;
@@ -28,7 +32,9 @@ import lombok.RequiredArgsConstructor;
 public class DoctorServiceImp implements DoctorService {
 
     private final DoctorRepositorie doctorRepositorie;
+    private final CitaRepositorie citaRepositorie;
     private final PersonaService personaService;
+    private final Clock clock;
     private final ModelMapper modelMapper;
 
     @Override
@@ -99,6 +105,23 @@ public class DoctorServiceImp implements DoctorService {
                         .toList());
 
         return response;
+    }
+
+    @Override
+    @Transactional
+    public DoctorResponse cambiarEstado(UUID id, boolean activo) {
+
+        // Con bloqueo, para que nadie reserve una cita mientras se desactiva
+        Doctor doctor = doctorRepositorie.findWithLockById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor no encontrado"));
+
+        if (!activo && citaRepositorie.existsByDoctor_IdAndEstadoInAndFechaHoraFinAfter(
+                id, List.of(EstadoCita.PROGRAMADA, EstadoCita.CONFIRMADA), clock.instant()))
+            throw new ConflictException("El doctor tiene citas pendientes; reprogramelas o cancelelas primero");
+
+        doctor.setActivo(activo);
+
+        return modelMapper.map(doctorRepositorie.save(doctor), DoctorResponse.class);
     }
 
     @Override

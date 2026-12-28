@@ -1,6 +1,7 @@
 package com.resgistros.medicos.cita.repositories;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,6 +16,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import com.resgistros.medicos.cita.model.Cita;
+import com.resgistros.medicos.cita.model.EstadoCita;
 
 import jakarta.persistence.LockModeType;
 
@@ -38,6 +40,12 @@ public interface CitaRepositorie extends JpaRepository<Cita, UUID>, JpaSpecifica
               AND c.fechaHoraFin > :desde
             """)
     List<Cita> buscarOcupadasDelPaciente(UUID pacienteId, Instant desde, Instant hasta);
+
+    boolean existsByDoctor_IdAndEstadoInAndFechaHoraFinAfter(
+            UUID doctorId, Collection<EstadoCita> estados, Instant momento);
+
+    List<Cita> findByDoctor_IdAndEstadoInAndFechaHoraFinAfterOrderByFechaHoraInicioAsc(
+            UUID doctorId, Collection<EstadoCita> estados, Instant momento);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Cita> findWithLockById(UUID id);

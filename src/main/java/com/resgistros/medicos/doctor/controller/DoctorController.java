@@ -6,6 +6,7 @@ import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.resgistros.medicos.doctor.dto.CambiarActivoRequest;
 import com.resgistros.medicos.doctor.dto.DoctorRequest;
 import com.resgistros.medicos.doctor.dto.DoctorResponse;
 import com.resgistros.medicos.doctor.service.DoctorService;
@@ -61,6 +63,17 @@ public class DoctorController {
         DoctorResponse response = doctorService.modificarDoctor(id, request);
 
         return ResponseEntity.ok(ResponseBase.ok("Doctor actualizado correctamente", response));
+    }
+
+    @PatchMapping("/{id}/estado")
+    public ResponseEntity<ResponseBase<DoctorResponse>> cambiarEstado(
+            @PathVariable UUID id,
+            @Valid @RequestBody CambiarActivoRequest request) {
+
+        DoctorResponse response = doctorService.cambiarEstado(id, request.getActivo());
+
+        return ResponseEntity.ok(ResponseBase.ok(
+                response.isActivo() ? "Doctor activado correctamente" : "Doctor desactivado correctamente", response));
     }
 
 }

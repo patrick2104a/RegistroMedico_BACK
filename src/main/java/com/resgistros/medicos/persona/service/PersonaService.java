@@ -12,7 +12,10 @@ public interface PersonaService {
 
     PersonaResponse obtenerPersona(UUID id);
 
-    /** Devuelve la persona con ese documento sin modificarla o, si no existe, la crea. */
+    /**
+     * Crea la persona o, si el documento ya existe, la reutiliza y actualiza con los datos
+     * enviados; los que vienen vacíos se conservan. Si el nombre no coincide, lanza ConflictException.
+     */
     Persona obtenerOCrearPersona(PersonaRequest personaRequest);
 
     PersonaResponse guardarPersona(PersonaRequest pacienteRequest);

@@ -16,5 +16,7 @@ public interface  DoctorService {
     PaginationResult<DoctorResponse> listPaginated(PaginationRequest request);
 
     DoctorResponse modificarDoctor(UUID id, DoctorRequest pacienteRequest);
+
+    DoctorResponse cambiarEstado(UUID id, boolean activo);
     
 }

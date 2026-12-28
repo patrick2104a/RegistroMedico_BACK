@@ -1,6 +1,9 @@
 package com.resgistros.medicos.persona.service;
 
+import java.text.Normalizer;
+import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
@@ -38,7 +41,44 @@ public class PersonaServiceImp implements PersonaService {
     public Persona obtenerOCrearPersona(PersonaRequest personaRequest) {
 
         return personaRepositorie.findByNumeroDocumento(personaRequest.getNumeroDocumento())
+                .map(persona -> actualizarExistente(persona, personaRequest))
                 .orElseGet(() -> personaRepositorie.save(modelMapper.map(personaRequest, Persona.class)));
+    }
+
+    private Persona actualizarExistente(Persona persona, PersonaRequest request) {
+
+        // Un nombre distinto suele ser un documento mal escrito: no se debe tocar a esa otra persona
+        if (!mismoTexto(persona.getNombres(), request.getNombres())
+                || !mismoTexto(persona.getApellidos(), request.getApellidos()))
+            throw new ConflictException("El documento " + persona.getNumeroDocumento() + " ya pertenece a "
+                    + persona.getNombres() + " " + persona.getApellidos() + ". Revise el documento o el nombre");
+
+        siTieneTexto(request.getSexo(), persona::setSexo);
+        siTieneTexto(request.getTelefono(), persona::setTelefono);
+        siTieneTexto(request.getCorreo(), persona::setCorreo);
+        siTieneTexto(request.getDireccion(), persona::setDireccion);
+        if (request.getFechaNacimiento() != null)
+            persona.setFechaNacimiento(request.getFechaNacimiento());
+
+        return personaRepositorie.save(persona);
+    }
+
+    private void siTieneTexto(String valor, Consumer<String> asignar) {
+        if (valor != null && !valor.isBlank())
+            asignar.accept(valor);
+    }
+
+    // Ignora mayúsculas, tildes y espacios de más: "José  Pérez" es igual a "jose perez"
+    private boolean mismoTexto(String a, String b) {
+        return normalizar(a).equals(normalizar(b));
+    }
+
+    private String normalizar(String texto) {
+        return Normalizer.normalize(texto, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .trim()
+                .replaceAll("\\s+", " ")
+                .toLowerCase(Locale.ROOT);
     }
 
     @Override

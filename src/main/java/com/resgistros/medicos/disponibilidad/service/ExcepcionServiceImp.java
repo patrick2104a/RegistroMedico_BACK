@@ -56,8 +56,7 @@ public class ExcepcionServiceImp implements ExcepcionService {
     @Transactional
     public List<ExcepcionResponse> guardar(UUID doctorId, List<ExcepcionRequest> requests) {
 
-        Doctor doctor = doctorRepositorie.findWithLockById(doctorId)
-                .orElseThrow(() -> new ResourceNotFoundException("Doctor no encontrado"));
+        Doctor doctor = bloquearDoctor(doctorId);
 
         return requests.stream()
                 .map(request -> guardarUna(doctor, request))
@@ -67,8 +66,23 @@ public class ExcepcionServiceImp implements ExcepcionService {
     @Override
     @Transactional
     public void eliminar(UUID doctorId, UUID id) {
-        excepcionRepositorie.delete(excepcionRepositorie.findByIdAndDoctor_Id(id, doctorId)
-                .orElseThrow(() -> new ResourceNotFoundException("Excepcion no encontrada")));
+
+        bloquearDoctor(doctorId);
+        ExcepcionDisponibilidadDoctor excepcion = excepcionRepositorie.findByIdAndDoctor_Id(id, doctorId)
+                .orElseThrow(() -> new ResourceNotFoundException("Excepcion no encontrada"));
+
+        // Quitar un bloqueo libera horas; quitar horas adicionales puede dejar citas fuera
+        if (!excepcion.isBloqueado())
+            validarSinCitas(doctorId, excepcion.getFecha(), excepcion.getHoraInicio(), excepcion.getHoraFin(),
+                    "No se pueden eliminar las horas adicionales del ");
+
+        excepcionRepositorie.delete(excepcion);
+    }
+
+    // Hace esperar a otra petición del mismo doctor, por ejemplo una cita nueva
+    private Doctor bloquearDoctor(UUID doctorId) {
+        return doctorRepositorie.findWithLockById(doctorId)
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor no encontrado"));
     }
 
     private ExcepcionResponse guardarUna(Doctor doctor, ExcepcionRequest request) {
@@ -84,7 +98,8 @@ public class ExcepcionServiceImp implements ExcepcionService {
             validarTramo(doctor.getId(), request, delDia);
 
         if (request.getBloqueado())
-            validarSinCitas(doctor.getId(), request);
+            validarSinCitas(doctor.getId(), request.getFecha(), request.getHoraInicio(), request.getHoraFin(),
+                    "No se puede bloquear el ");
 
         ExcepcionDisponibilidadDoctor excepcion = new ExcepcionDisponibilidadDoctor();
         excepcion.setDoctor(doctor);
@@ -161,15 +176,13 @@ public class ExcepcionServiceImp implements ExcepcionService {
             throw new ConflictException("El doctor ya atiende en ese horario el " + request.getFecha());
     }
 
-    // No se bloquean horas con citas por atender: el paciente llegaría y el doctor no estaría
-    private void validarSinCitas(UUID doctorId, ExcepcionRequest request) {
+    // No se quitan horas con citas por atender: el paciente llegaría y el doctor no estaría
+    private void validarSinCitas(UUID doctorId, LocalDate fecha, LocalTime inicio, LocalTime fin, String accion) {
 
-        LocalDate fecha = request.getFecha();
-        boolean diaCompleto = request.getHoraInicio() == null;
+        boolean diaCompleto = inicio == null;
 
-        Instant desde = diaCompleto ? instante(fecha, LocalTime.MIN) : instante(fecha, request.getHoraInicio());
-        Instant hasta = diaCompleto ? instante(fecha.plusDays(1), LocalTime.MIN)
-                : instante(fecha, request.getHoraFin());
+        Instant desde = diaCompleto ? instante(fecha, LocalTime.MIN) : instante(fecha, inicio);
+        Instant hasta = diaCompleto ? instante(fecha.plusDays(1), LocalTime.MIN) : instante(fecha, fin);
 
         long pendientes = citaRepositorie.buscarOcupadas(doctorId, desde, hasta)
                 .stream()
@@ -177,7 +190,7 @@ public class ExcepcionServiceImp implements ExcepcionService {
                 .count();
 
         if (pendientes > 0)
-            throw new ConflictException("No se puede bloquear el " + fecha + ": citas pendientes en ese horario: "
+            throw new ConflictException(accion + fecha + ": citas pendientes en ese horario: "
                     + pendientes + ". Reprogramelas o cancelelas primero");
     }
 

@@ -13,5 +13,6 @@ public class DoctorResponse {
     private PersonaResponse personaResponse;
     private String numeroColegiatura;
     private String especialidad;
+    private boolean activo;
     
 }
