@@ -14,6 +14,7 @@ import com.resgistros.medicos.paciente.dto.PacienteRequest;
 import com.resgistros.medicos.paciente.dto.PacienteResponse;
 import com.resgistros.medicos.paciente.model.Paciente;
 import com.resgistros.medicos.paciente.repositories.PacienteRepositorie;
+import com.resgistros.medicos.persona.repositories.BusquedaPersona;
 import com.resgistros.medicos.persona.model.Persona;
 import com.resgistros.medicos.persona.service.PersonaService;
 import com.resgistros.medicos.shared.exception.ConflictException;
@@ -76,7 +77,7 @@ public class PacienteServiceImp implements PacienteService {
 
         if (request.getSearch() != null && !request.getSearch().isBlank()) {
             pageResult = pacienteRepositorie
-                    .findByPersona_NombresContainingIgnoreCase(request.getSearch().trim(), pageable);
+                    .findAll(BusquedaPersona.contiene(request.getSearch()), pageable);
         } else {
             pageResult = pacienteRepositorie.findAll(pageable);
         }

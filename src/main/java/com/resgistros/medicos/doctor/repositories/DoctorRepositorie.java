@@ -3,18 +3,15 @@ package com.resgistros.medicos.doctor.repositories;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 
 import com.resgistros.medicos.doctor.model.Doctor;
 
 import jakarta.persistence.LockModeType;
 
-public interface  DoctorRepositorie extends JpaRepository<Doctor,UUID>{
-
-    Page<Doctor> findByPersona_NombresContainingIgnoreCase(String nombres, Pageable pageable);
+public interface  DoctorRepositorie extends JpaRepository<Doctor,UUID>, JpaSpecificationExecutor<Doctor> {
 
     boolean existsByPersona_Id(UUID personaId);
 
