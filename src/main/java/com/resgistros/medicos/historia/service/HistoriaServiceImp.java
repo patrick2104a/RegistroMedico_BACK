@@ -56,16 +56,22 @@ public class HistoriaServiceImp implements HistoriaService {
                 ? historiaRequest.getFechaApertura()
                 : LocalDate.now(clock);
 
-        HistoriaClinica historiaClinica = new HistoriaClinica();
-        historiaClinica.setPaciente(paciente);
-        historiaClinica.setCodigoHistoria(generarCodigoHistoria());
-        historiaClinica.setFechaApertura(fechaApertura);
-        historiaClinica.setObservaciones(historiaRequest.getObservaciones());
-
-        HistoriaClinica save = historiaRepositorie.save(historiaClinica);
+        HistoriaClinica save = crear(paciente, fechaApertura, historiaRequest.getObservaciones());
 
         return modelMapper.map(save, HistoriaResponse.class);
 
+    }
+
+    @Override
+    @Transactional
+    public HistoriaClinica obtenerOCrear(UUID pacienteId) {
+
+        // El bloqueo evita que dos peticiones a la vez creen dos historias para el mismo paciente
+        Paciente paciente = pacienteRepositorie.findWithLockById(pacienteId)
+                .orElseThrow(() -> new ResourceNotFoundException("Paciente no encontrado"));
+
+        return historiaRepositorie.findByPaciente_Id(pacienteId)
+                .orElseGet(() -> crear(paciente, LocalDate.now(clock), null));
     }
 
     @Override
@@ -108,6 +114,15 @@ public class HistoriaServiceImp implements HistoriaService {
 
         return response;
 
+    }
+
+    private HistoriaClinica crear(Paciente paciente, LocalDate fechaApertura, String observaciones) {
+        HistoriaClinica historiaClinica = new HistoriaClinica();
+        historiaClinica.setPaciente(paciente);
+        historiaClinica.setCodigoHistoria(generarCodigoHistoria());
+        historiaClinica.setFechaApertura(fechaApertura);
+        historiaClinica.setObservaciones(observaciones);
+        return historiaRepositorie.save(historiaClinica);
     }
 
     private String generarCodigoHistoria() {

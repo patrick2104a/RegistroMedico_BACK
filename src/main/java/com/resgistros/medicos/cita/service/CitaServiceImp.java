@@ -24,6 +24,7 @@ import com.resgistros.medicos.cita.dto.ReprogramarRequest;
 import com.resgistros.medicos.cita.model.Cita;
 import com.resgistros.medicos.cita.model.EstadoCita;
 import com.resgistros.medicos.cita.repositories.CitaRepositorie;
+import com.resgistros.medicos.consulta.repositories.ConsultaRepositorie;
 import com.resgistros.medicos.disponibilidad.dto.TurnoResponse;
 import com.resgistros.medicos.disponibilidad.service.TurnoService;
 import com.resgistros.medicos.doctor.model.Doctor;
@@ -51,6 +52,7 @@ public class CitaServiceImp implements CitaService {
     private final DoctorRepositorie doctorRepositorie;
     private final PacienteRepositorie pacienteRepositorie;
     private final TurnoService turnoService;
+    private final ConsultaRepositorie consultaRepositorie;
     private final Clock clock;
 
     @Override
@@ -85,6 +87,8 @@ public class CitaServiceImp implements CitaService {
         if (!cita.getEstado().esAbierta())
             throw new ConflictException("No se puede reprogramar una cita " + cita.getEstado());
 
+        validarSinConsulta(cita);
+
         bloquearDoctor(cita.getDoctor().getId());
         bloquearPaciente(cita.getPaciente().getId());
 
@@ -103,6 +107,8 @@ public class CitaServiceImp implements CitaService {
 
         if (!cita.getEstado().puedePasarA(nuevo))
             throw new ConflictException("Una cita " + cita.getEstado() + " no puede pasar a " + nuevo);
+
+        validarSinConsulta(cita);
 
         ZonedDateTime inicio = cita.getFechaHoraInicio().atZone(clock.getZone());
 
@@ -191,6 +197,12 @@ public class CitaServiceImp implements CitaService {
 
         cita.setFechaHoraInicio(inicio);
         cita.setFechaHoraFin(fin);
+    }
+
+    // Si el doctor ya empezó a atender, la cita solo se cierra al finalizar la consulta
+    private void validarSinConsulta(Cita cita) {
+        if (consultaRepositorie.existsByCita_Id(cita.getId()))
+            throw new ConflictException("La cita ya tiene una consulta en curso. Finalice la consulta para cerrarla");
     }
 
     // Los bloqueos hacen esperar a otra petición sobre los mismos datos hasta que
