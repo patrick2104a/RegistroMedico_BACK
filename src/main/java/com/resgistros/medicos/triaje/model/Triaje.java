@@ -8,6 +8,7 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import com.resgistros.medicos.cita.model.Cita;
 import com.resgistros.medicos.historia.model.HistoriaClinica;
+import com.resgistros.medicos.usuario.model.Usuario;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -60,6 +61,15 @@ public class Triaje {
     private BigDecimal tallaM;
     
     private Instant fechaRegistro;
+
+    // Son null en los triajes anteriores a los usuarios
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "registrado_por")
+    private Usuario registradoPor;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "modificado_por")
+    private Usuario modificadoPor;
 
     @CreationTimestamp
     @Column(updatable = false)

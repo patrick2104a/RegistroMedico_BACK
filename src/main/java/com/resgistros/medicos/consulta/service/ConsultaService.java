@@ -20,7 +20,8 @@ public interface ConsultaService {
     ConsultaResponse finalizar(UUID id);
 
     /**
-     * Bloquea la consulta para modificarla y comprueba que no esté finalizada.
+     * Bloquea la consulta para modificarla. Comprueba que no esté finalizada y, si quien
+     * la modifica es un doctor, que sea suya.
      * Se llama desde un método con @Transactional: el bloqueo dura hasta que ese método termina.
      */
     Consulta bloquearEnCurso(UUID id);

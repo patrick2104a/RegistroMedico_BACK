@@ -32,10 +32,13 @@ import com.resgistros.medicos.doctor.repositories.DoctorRepositorie;
 import com.resgistros.medicos.paciente.model.Paciente;
 import com.resgistros.medicos.paciente.repositories.PacienteRepositorie;
 import com.resgistros.medicos.persona.model.Persona;
+import com.resgistros.medicos.seguridad.service.Sesion;
+import com.resgistros.medicos.seguridad.service.UsuarioActual;
 import com.resgistros.medicos.shared.exception.BusinessException;
 import com.resgistros.medicos.shared.exception.ConflictException;
 import com.resgistros.medicos.shared.exception.ResourceNotFoundException;
 import com.resgistros.medicos.shared.pagination.PaginationResult;
+import com.resgistros.medicos.usuario.model.Rol;
 
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -53,13 +56,17 @@ public class CitaServiceImp implements CitaService {
     private final PacienteRepositorie pacienteRepositorie;
     private final TurnoService turnoService;
     private final ConsultaRepositorie consultaRepositorie;
+    private final UsuarioActual usuarioActual;
     private final Clock clock;
 
     @Override
     @Transactional(readOnly = true)
     public CitaResponse obtenerCita(UUID id) {
-        return citaRepositorie.findById(id).map(this::toResponse)
+        Cita cita = citaRepositorie.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Cita no encontrada"));
+
+        usuarioActual.validarDoctor(cita.getDoctor().getId(), "Solo puede ver sus propias citas");
+        return toResponse(cita);
     }
 
     @Override
@@ -126,6 +133,11 @@ public class CitaServiceImp implements CitaService {
     @Override
     @Transactional(readOnly = true)
     public PaginationResult<CitaResponse> listPaginated(CitaFiltro filtro) {
+
+        // Un doctor solo ve sus citas, aunque pida las de otro
+        Sesion sesion = usuarioActual.obtener();
+        if (sesion.rol() == Rol.DOCTOR)
+            filtro.setDoctorId(sesion.doctorId());
 
         int pageNumber = filtro.getPageNumber() == null || filtro.getPageNumber() < 1 ? 1 : filtro.getPageNumber();
         int size = filtro.getPageSize() == null || filtro.getPageSize() < 1 ? 10

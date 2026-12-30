@@ -14,6 +14,7 @@ import com.resgistros.medicos.cita.repositories.CitaRepositorie;
 import com.resgistros.medicos.historia.model.HistoriaClinica;
 import com.resgistros.medicos.historia.service.HistoriaService;
 import com.resgistros.medicos.paciente.model.Paciente;
+import com.resgistros.medicos.seguridad.service.UsuarioActual;
 import com.resgistros.medicos.shared.exception.BusinessException;
 import com.resgistros.medicos.shared.exception.ConflictException;
 import com.resgistros.medicos.shared.exception.ResourceNotFoundException;
@@ -22,6 +23,7 @@ import com.resgistros.medicos.triaje.dto.TriajeRequest;
 import com.resgistros.medicos.triaje.dto.TriajeResponse;
 import com.resgistros.medicos.triaje.model.Triaje;
 import com.resgistros.medicos.triaje.repositories.TriajeRepositorie;
+import com.resgistros.medicos.usuario.model.Usuario;
 
 import lombok.RequiredArgsConstructor;
 
@@ -32,6 +34,7 @@ public class TriajeServiceImp implements TriajeService {
     private final TriajeRepositorie triajeRepositorie;
     private final CitaRepositorie citaRepositorie;
     private final HistoriaService historiaService;
+    private final UsuarioActual usuarioActual;
     private final Clock clock;
 
     @Override
@@ -52,6 +55,7 @@ public class TriajeServiceImp implements TriajeService {
         triaje.setCita(cita);
         triaje.setHistoriaClinica(historiaService.obtenerOCrear(cita.getPaciente().getId()));
         triaje.setFechaRegistro(clock.instant());
+        triaje.setRegistradoPor(usuarioActual.comoEntidad());
         copiarMedidas(request, triaje);
 
         return toResponse(triajeRepositorie.save(triaje));
@@ -75,6 +79,7 @@ public class TriajeServiceImp implements TriajeService {
         // Al finalizar la consulta la cita pasa a ATENDIDA, y desde ahí ya no se corrige
         bloquearCitaAbierta(triaje.getCita().getId());
         copiarMedidas(request, triaje);
+        triaje.setModificadoPor(usuarioActual.comoEntidad());
 
         return toResponse(triajeRepositorie.save(triaje));
     }
@@ -83,6 +88,8 @@ public class TriajeServiceImp implements TriajeService {
     private Cita bloquearCitaAbierta(UUID citaId) {
         Cita cita = citaRepositorie.findWithLockById(citaId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cita no encontrada"));
+
+        usuarioActual.validarDoctor(cita.getDoctor().getId(), "Solo puede registrar el triaje de sus propias citas");
 
         if (!cita.getEstado().esAbierta())
             throw new ConflictException("No se puede registrar ni corregir el triaje de una cita " + cita.getEstado());
@@ -131,7 +138,13 @@ public class TriajeServiceImp implements TriajeService {
         response.setPesoKg(triaje.getPesoKg());
         response.setTallaM(triaje.getTallaM());
         response.setFechaRegistro(triaje.getFechaRegistro().atZone(clock.getZone()).toLocalDateTime());
+        response.setRegistradoPor(nombre(triaje.getRegistradoPor()));
+        response.setModificadoPor(nombre(triaje.getModificadoPor()));
         return response;
+    }
+
+    private String nombre(Usuario usuario) {
+        return usuario == null ? null : usuario.getNombreCompleto();
     }
 
 }

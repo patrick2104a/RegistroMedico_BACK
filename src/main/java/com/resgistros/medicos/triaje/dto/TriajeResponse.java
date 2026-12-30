@@ -23,5 +23,7 @@ public class TriajeResponse {
     private BigDecimal pesoKg;
     private BigDecimal tallaM;
     private LocalDateTime fechaRegistro;
+    private String registradoPor;
+    private String modificadoPor;
 
 }

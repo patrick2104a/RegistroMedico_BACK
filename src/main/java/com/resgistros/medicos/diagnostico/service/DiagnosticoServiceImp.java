@@ -15,6 +15,7 @@ import com.resgistros.medicos.diagnostico.dto.DiagnosticoRequest;
 import com.resgistros.medicos.diagnostico.dto.DiagnosticoResponse;
 import com.resgistros.medicos.diagnostico.model.ConsultaDiagnostico;
 import com.resgistros.medicos.diagnostico.repositories.DiagnosticoRepositorie;
+import com.resgistros.medicos.seguridad.service.UsuarioActual;
 import com.resgistros.medicos.shared.exception.ConflictException;
 import com.resgistros.medicos.shared.exception.ResourceNotFoundException;
 
@@ -28,6 +29,7 @@ public class DiagnosticoServiceImp implements DiagnosticoService {
     private final Cie10Repositorie cie10Repositorie;
     private final ConsultaRepositorie consultaRepositorie;
     private final ConsultaService consultaService;
+    private final UsuarioActual usuarioActual;
 
     @Override
     @Transactional(readOnly = true)
@@ -62,6 +64,8 @@ public class DiagnosticoServiceImp implements DiagnosticoService {
         diagnostico.setTipoDiagnostico(request.getTipoDiagnostico());
         diagnostico.setObservacion(request.getObservacion());
 
+        consulta.setModificadoPor(usuarioActual.comoEntidad());
+
         return toResponse(diagnosticoRepositorie.save(diagnostico));
     }
 
@@ -69,12 +73,13 @@ public class DiagnosticoServiceImp implements DiagnosticoService {
     @Transactional
     public void eliminar(UUID consultaId, UUID id) {
 
-        consultaService.bloquearEnCurso(consultaId);
+        Consulta consulta = consultaService.bloquearEnCurso(consultaId);
 
         ConsultaDiagnostico diagnostico = diagnosticoRepositorie.findByIdAndConsulta_Id(id, consultaId)
                 .orElseThrow(() -> new ResourceNotFoundException("Diagnostico no encontrado"));
 
         diagnosticoRepositorie.delete(diagnostico);
+        consulta.setModificadoPor(usuarioActual.comoEntidad());
     }
 
     private DiagnosticoResponse toResponse(ConsultaDiagnostico diagnostico) {

@@ -19,14 +19,17 @@ import com.resgistros.medicos.consulta.model.Consulta;
 import com.resgistros.medicos.consulta.model.EstadoConsulta;
 import com.resgistros.medicos.consulta.repositories.ConsultaRepositorie;
 import com.resgistros.medicos.diagnostico.repositories.DiagnosticoRepositorie;
+import com.resgistros.medicos.doctor.model.Doctor;
 import com.resgistros.medicos.historia.model.HistoriaClinica;
 import com.resgistros.medicos.historia.service.HistoriaService;
 import com.resgistros.medicos.paciente.model.Paciente;
 import com.resgistros.medicos.persona.model.Persona;
+import com.resgistros.medicos.seguridad.service.UsuarioActual;
 import com.resgistros.medicos.shared.exception.BusinessException;
 import com.resgistros.medicos.shared.exception.ConflictException;
 import com.resgistros.medicos.shared.exception.ResourceNotFoundException;
 import com.resgistros.medicos.triaje.repositories.TriajeRepositorie;
+import com.resgistros.medicos.usuario.model.Usuario;
 
 import lombok.RequiredArgsConstructor;
 
@@ -39,6 +42,7 @@ public class ConsultaServiceImp implements ConsultaService {
     private final TriajeRepositorie triajeRepositorie;
     private final DiagnosticoRepositorie diagnosticoRepositorie;
     private final HistoriaService historiaService;
+    private final UsuarioActual usuarioActual;
     private final Clock clock;
 
     @Override
@@ -46,6 +50,7 @@ public class ConsultaServiceImp implements ConsultaService {
     public ConsultaResponse iniciar(IniciarConsultaRequest request) {
 
         Cita cita = bloquearCita(request.getCitaId());
+        validarQueSeaSuya(cita.getDoctor());
 
         if (consultaRepositorie.existsByCita_Id(cita.getId()))
             throw new ConflictException("La cita ya tiene una consulta");
@@ -63,6 +68,7 @@ public class ConsultaServiceImp implements ConsultaService {
         consulta.setHistoriaClinica(historiaService.obtenerOCrear(cita.getPaciente().getId()));
         consulta.setMotivoConsulta(request.getMotivoConsulta());
         consulta.setFechaAtencion(clock.instant());
+        consulta.setIniciadoPor(usuarioActual.comoEntidad());
         enlazarTriaje(consulta);
 
         return toResponse(consultaRepositorie.save(consulta));
@@ -94,6 +100,7 @@ public class ConsultaServiceImp implements ConsultaService {
         consulta.setExamenAuxiliar(request.getExamenAuxiliar());
         consulta.setTratamiento(request.getTratamiento());
         consulta.setObservaciones(request.getObservaciones());
+        consulta.setModificadoPor(usuarioActual.comoEntidad());
 
         return toResponse(consultaRepositorie.save(consulta));
     }
@@ -113,6 +120,7 @@ public class ConsultaServiceImp implements ConsultaService {
         enlazarTriaje(consulta);
         consulta.setEstado(EstadoConsulta.FINALIZADA);
         consulta.setFinalizadoEn(clock.instant());
+        consulta.setFinalizadoPor(usuarioActual.comoEntidad());
         cita.setEstado(EstadoCita.ATENDIDA);
 
         citaRepositorie.save(cita);
@@ -131,10 +139,16 @@ public class ConsultaServiceImp implements ConsultaService {
         Consulta consulta = consultaRepositorie.findWithLockById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Consulta no encontrada"));
 
+        validarQueSeaSuya(consulta.getDoctor());
+
         if (consulta.getEstado() == EstadoConsulta.FINALIZADA)
             throw new ConflictException("La consulta ya esta finalizada y no se puede modificar");
 
         return consulta;
+    }
+
+    private void validarQueSeaSuya(Doctor doctor) {
+        usuarioActual.validarDoctor(doctor.getId(), "Solo el doctor de la cita puede atenderla");
     }
 
     private Cita bloquearCita(UUID id) {
@@ -174,7 +188,14 @@ public class ConsultaServiceImp implements ConsultaService {
         response.setObservaciones(consulta.getObservaciones());
         response.setFechaAtencion(fechaLocal(consulta.getFechaAtencion()));
         response.setFinalizadoEn(fechaLocal(consulta.getFinalizadoEn()));
+        response.setIniciadoPor(nombre(consulta.getIniciadoPor()));
+        response.setModificadoPor(nombre(consulta.getModificadoPor()));
+        response.setFinalizadoPor(nombre(consulta.getFinalizadoPor()));
         return response;
+    }
+
+    private String nombre(Usuario usuario) {
+        return usuario == null ? null : usuario.getNombreCompleto();
     }
 
 }

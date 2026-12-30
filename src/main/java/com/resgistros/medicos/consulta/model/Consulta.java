@@ -10,6 +10,7 @@ import com.resgistros.medicos.cita.model.Cita;
 import com.resgistros.medicos.doctor.model.Doctor;
 import com.resgistros.medicos.historia.model.HistoriaClinica;
 import com.resgistros.medicos.triaje.model.Triaje;
+import com.resgistros.medicos.usuario.model.Usuario;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -70,6 +71,20 @@ public class Consulta {
 
     private Instant fechaAtencion;
     private Instant finalizadoEn;
+
+    // Normalmente es el mismo doctor, pero también puede ser un administrador.
+    // Son null en las consultas anteriores a los usuarios
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "iniciado_por")
+    private Usuario iniciadoPor;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "modificado_por")
+    private Usuario modificadoPor;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "finalizado_por")
+    private Usuario finalizadoPor;
 
     @CreationTimestamp
     @Column(updatable = false)

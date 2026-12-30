@@ -28,5 +28,8 @@ public class ConsultaResponse {
     private String observaciones;
     private LocalDateTime fechaAtencion;
     private LocalDateTime finalizadoEn;
+    private String iniciadoPor;
+    private String modificadoPor;
+    private String finalizadoPor;
 
 }
