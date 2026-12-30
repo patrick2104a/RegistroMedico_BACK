@@ -1,0 +1,44 @@
+# Levanta el back con su propia base de datos:  docker compose up --build
+# Las claves salen del archivo .env, que no se sube a git.
+name: registro-medico
+
+services:
+
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: registro_medico
+      POSTGRES_USER: ${DB_USERNAME:?Falta DB_USERNAME en el .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en el .env}
+    volumes:
+      # Los datos quedan aquí aunque se borre el contenedor
+      - datos_db:/var/lib/postgresql
+    ports:
+      # Para entrar con DBeaver: localhost, puerto 5435. Solo desde esta computadora
+      - "127.0.0.1:5435:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  back:
+    build: .
+    depends_on:
+      # Espera a que la base acepte conexiones, no solo a que el contenedor exista
+      db:
+        condition: service_healthy
+    environment:
+      # Dentro de Docker la base se llama "db". No se usa el DB_URL del .env, que apunta a localhost
+      DB_URL: jdbc:postgresql://db:5432/registro_medico
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en el .env}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:4200}
+    ports:
+      - "8080:8080"
+
+volumes:
+  datos_db:
