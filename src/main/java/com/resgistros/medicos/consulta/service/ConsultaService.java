@@ -5,6 +5,7 @@ import java.util.UUID;
 import com.resgistros.medicos.consulta.dto.ConsultaRequest;
 import com.resgistros.medicos.consulta.dto.ConsultaResponse;
 import com.resgistros.medicos.consulta.dto.IniciarConsultaRequest;
+import com.resgistros.medicos.consulta.model.Consulta;
 
 public interface ConsultaService {
 
@@ -17,5 +18,11 @@ public interface ConsultaService {
     ConsultaResponse modificar(UUID id, ConsultaRequest request);
 
     ConsultaResponse finalizar(UUID id);
+
+    /**
+     * Bloquea la consulta para modificarla y comprueba que no esté finalizada.
+     * Se llama desde un método con @Transactional: el bloqueo dura hasta que ese método termina.
+     */
+    Consulta bloquearEnCurso(UUID id);
 
 }

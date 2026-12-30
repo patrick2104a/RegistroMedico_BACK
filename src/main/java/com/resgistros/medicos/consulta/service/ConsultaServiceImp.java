@@ -18,6 +18,7 @@ import com.resgistros.medicos.consulta.dto.IniciarConsultaRequest;
 import com.resgistros.medicos.consulta.model.Consulta;
 import com.resgistros.medicos.consulta.model.EstadoConsulta;
 import com.resgistros.medicos.consulta.repositories.ConsultaRepositorie;
+import com.resgistros.medicos.diagnostico.repositories.DiagnosticoRepositorie;
 import com.resgistros.medicos.historia.model.HistoriaClinica;
 import com.resgistros.medicos.historia.service.HistoriaService;
 import com.resgistros.medicos.paciente.model.Paciente;
@@ -36,6 +37,7 @@ public class ConsultaServiceImp implements ConsultaService {
     private final ConsultaRepositorie consultaRepositorie;
     private final CitaRepositorie citaRepositorie;
     private final TriajeRepositorie triajeRepositorie;
+    private final DiagnosticoRepositorie diagnosticoRepositorie;
     private final HistoriaService historiaService;
     private final Clock clock;
 
@@ -84,7 +86,7 @@ public class ConsultaServiceImp implements ConsultaService {
     @Transactional
     public ConsultaResponse modificar(UUID id, ConsultaRequest request) {
 
-        Consulta consulta = bloquearConsultaEnCurso(id);
+        Consulta consulta = bloquearEnCurso(id);
 
         consulta.setMotivoConsulta(request.getMotivoConsulta());
         consulta.setAnamnesis(request.getAnamnesis());
@@ -101,7 +103,11 @@ public class ConsultaServiceImp implements ConsultaService {
     @Transactional
     public ConsultaResponse finalizar(UUID id) {
 
-        Consulta consulta = bloquearConsultaEnCurso(id);
+        Consulta consulta = bloquearEnCurso(id);
+
+        if (!diagnosticoRepositorie.existsByConsulta_IdAndPrincipalTrue(id))
+            throw new ConflictException("Agregue el diagnostico principal antes de finalizar la consulta");
+
         Cita cita = bloquearCita(consulta.getCita().getId());
 
         enlazarTriaje(consulta);
@@ -119,7 +125,9 @@ public class ConsultaServiceImp implements ConsultaService {
             triajeRepositorie.findByCita_Id(consulta.getCita().getId()).ifPresent(consulta::setTriaje);
     }
 
-    private Consulta bloquearConsultaEnCurso(UUID id) {
+    @Override
+    @Transactional
+    public Consulta bloquearEnCurso(UUID id) {
         Consulta consulta = consultaRepositorie.findWithLockById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Consulta no encontrada"));
 
