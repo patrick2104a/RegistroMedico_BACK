@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.resgistros.medicos.cita.model.Cita;
+import com.resgistros.medicos.cita.model.EstadoCita;
 import com.resgistros.medicos.cita.repositories.CitaRepositorie;
 import com.resgistros.medicos.historia.model.HistoriaClinica;
 import com.resgistros.medicos.historia.service.HistoriaService;
@@ -43,6 +44,9 @@ public class TriajeServiceImp implements TriajeService {
 
         validarMedidas(request);
         Cita cita = bloquearCitaAbierta(request.getCitaId());
+
+        if (cita.getEstado() == EstadoCita.PROGRAMADA)
+            throw new ConflictException("Confirme la cita antes de registrar el triaje");
 
         LocalDate fechaCita = cita.getFechaHoraInicio().atZone(clock.getZone()).toLocalDate();
         if (LocalDate.now(clock).isBefore(fechaCita))

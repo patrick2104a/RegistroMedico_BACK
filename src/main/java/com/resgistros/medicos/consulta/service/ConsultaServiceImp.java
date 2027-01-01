@@ -55,6 +55,9 @@ public class ConsultaServiceImp implements ConsultaService {
         if (consultaRepositorie.existsByCita_Id(cita.getId()))
             throw new ConflictException("La cita ya tiene una consulta");
 
+        if (cita.getEstado() == EstadoCita.PROGRAMADA)
+            throw new ConflictException("Confirme la cita antes de iniciar la consulta");
+
         if (!cita.getEstado().esAbierta())
             throw new ConflictException("No se puede iniciar la consulta de una cita " + cita.getEstado());
 

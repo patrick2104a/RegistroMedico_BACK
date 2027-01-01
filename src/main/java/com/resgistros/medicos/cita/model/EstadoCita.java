@@ -7,7 +7,7 @@ public enum EstadoCita {
     CANCELADA,
     NO_ASISTIO;
 
-    /** Una cita abierta todavía se puede confirmar, reprogramar, atender o cancelar. */
+    /** Una cita abierta todavía se puede reprogramar o cancelar; para atenderla debe estar CONFIRMADA. */
     public boolean esAbierta() {
         return this == PROGRAMADA || this == CONFIRMADA;
     }
@@ -16,7 +16,8 @@ public enum EstadoCita {
         return switch (nuevo) {
             case PROGRAMADA -> false;
             case CONFIRMADA -> this == PROGRAMADA;
-            case ATENDIDA, CANCELADA, NO_ASISTIO -> esAbierta();
+            case ATENDIDA -> this == CONFIRMADA;
+            case CANCELADA, NO_ASISTIO -> esAbierta();
         };
     }
 }
