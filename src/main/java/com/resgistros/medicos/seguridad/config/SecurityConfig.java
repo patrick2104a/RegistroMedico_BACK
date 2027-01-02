@@ -62,6 +62,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/cie10/**").hasAnyRole(roles(DOCTOR))
                         .requestMatchers("/api/v1/historias/**").hasAnyRole(roles(DOCTOR))
                         .requestMatchers("/api/v1/triajes/**").hasAnyRole(roles(TRIAJE, DOCTOR))
+                        .requestMatchers("/api/v1/reportes/**").hasAnyRole(roles(DOCTOR))
 
                         // Pacientes, doctores, horarios y citas: todos los ven, la secretaria los modifica
                         .requestMatchers(HttpMethod.GET, "/api/v1/pacientes/**", "/api/v1/doctor/**",
