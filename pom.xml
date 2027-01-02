@@ -113,6 +113,18 @@
 			<version>3.2.0</version>
 		</dependency>
 
+		<!-- PDF de la consulta. fonts-extra trae la letra con todos los símbolos -->
+		<dependency>
+			<groupId>com.github.librepdf</groupId>
+			<artifactId>openpdf</artifactId>
+			<version>3.0.8</version>
+		</dependency>
+		<dependency>
+			<groupId>com.github.librepdf</groupId>
+			<artifactId>openpdf-fonts-extra</artifactId>
+			<version>3.0.8</version>
+		</dependency>
+
 
 	</dependencies>
 
